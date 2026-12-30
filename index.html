@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Moon & Sun</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #07080f; overflow: hidden; }
+  
+  #tb button, #tg, #done a { height: 34px; padding: 0 12px; border: 1px solid #556; background: rgba(20,24,40,.7); color: #cde; font: 14px 'Courier New', monospace; border-radius: 17px; cursor: pointer; white-space: nowrap; transition: border-color .2s, box-shadow .2s, background .2s; }
+  #tb button:hover, #tg:hover { border-color: #8cf; color: #fff; background: rgba(30,40,70,.85); }
+  #tg { position: fixed; right: 12px; top: 12px; z-index: 6; width: 34px; padding: 0; font-size: 17px; }
+  #tb { position: fixed; right: 54px; top: 12px; z-index: 6; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: calc(100vw - 70px); opacity: 0; pointer-events: none; transform: translateX(14px); transition: opacity .3s, transform .3s; }
+  body.tbopen #tb { opacity: 1; pointer-events: auto; transform: none; }
+  body.tbopen #tg { border-color: #8cf; color: #fff; box-shadow: 0 0 10px #4af; }
+  #tg, #tb { transition: opacity .8s, transform .3s; }
+  body.idle #tg, body.idle.tbopen #tb { opacity: .12; }
+  body.idle #tg:hover, body.idle.tbopen #tb:hover { opacity: 1; }
+  body.present #tg, body.present #tb, body.present #hint { display: none !important; }
+  #vb.rec { border-color: #f66; color: #fff; box-shadow: 0 0 10px #f44; }
+  #rec { position: fixed; left: 14px; top: 14px; z-index: 6; display: none; color: #fff; font: 13px 'Courier New', monospace; letter-spacing: 2px; }
+  #rec i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #f33; margin-right: 8px; animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+  #done { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 30; display: none; flex-direction: column; align-items: center; gap: 10px; padding: 14px; border-radius: 20px; background: rgba(14,18,36,.94); border: 1px solid #8cf; color: #dfe8ff; font: 13px 'Courier New', monospace; box-shadow: 0 0 30px rgba(80,160,255,.35); max-width: 92vw; }
+  #done video { width: min(380px, 80vw); border-radius: 12px; background: #000; }
+  #done .dr { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  #done .dh { font-size: 11px; color: #8fa0c8; text-align: center; max-width: 380px; line-height: 1.5; }
+  #done a { display: inline-flex; align-items: center; text-decoration: none; }
+  #done button { background: none; border: 0; color: #9ab; font-size: 16px; cursor: pointer; }
+  #toast { position: fixed; left: 50%; top: 22px; transform: translateX(-50%); z-index: 30; padding: 8px 16px; border-radius: 16px; background: rgba(20,24,40,.85); color: #cde; font: 13px 'Courier New', monospace; opacity: 0; pointer-events: none; transition: opacity .4s; }
+  #sg.on { border-color: #8cf; color: #fff; box-shadow: 0 0 10px #4af; }
+  #hint { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); color: #cde; font: 13px 'Courier New', monospace; letter-spacing: 3px; opacity: .55; pointer-events: none; transition: opacity 1s; z-index: 4; }
+  #intro { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 40%, rgba(20,26,56,.80), rgba(5,6,14,.93)); backdrop-filter: blur(6px); font-family: 'Inter', 'Segoe UI', Helvetica, Arial, sans-serif; color: #e6edff; }
+  #intro .box { width: min(960px, 92vw); max-height: 94vh; overflow: auto; text-align: center; padding: 34px 34px 30px; border-radius: 26px; background: rgba(14,18,36,.55); border: 1px solid rgba(160,185,255,.14); box-shadow: 0 20px 80px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06); }
+  #intro h1 { margin: 0 0 8px; font-size: 38px; font-weight: 300; letter-spacing: 6px; text-transform: uppercase; background: linear-gradient(90deg, #ffd27a, #fff 50%, #9cc8ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #intro p { margin: 0 auto 26px; max-width: 560px; font-size: 14px; line-height: 1.6; color: #93a3cc; }
+  #intro .row { display: flex; gap: 20px; }
+  #intro .col { flex: 1; text-align: left; }
+  #intro label { display: flex; align-items: center; gap: 8px; margin: 0 0 9px 4px; font-size: 12px; font-weight: 600; letter-spacing: 2.5px; text-transform: uppercase; }
+  #intro .sunl { color: #ffc062; } #intro .moonl { color: #a5ccff; }
+  #intro textarea { width: 100%; height: 38vh; min-height: 190px; box-sizing: border-box; resize: vertical; padding: 16px 18px; border-radius: 16px; background: rgba(8,10,22,.7); color: #f2f6ff; font: 15px/1.75 'Inter', 'Segoe UI', Helvetica, Arial, sans-serif; outline: none; transition: box-shadow .25s, border-color .25s; }
+  #intro textarea::placeholder { color: #55618a; }
+  #intro #tSun { border: 1px solid rgba(255,170,70,.35); } #intro #tSun:focus { border-color: #ffb050; box-shadow: 0 0 0 3px rgba(255,160,60,.15), 0 0 28px rgba(255,150,50,.28); }
+  #intro #tMoon { border: 1px solid rgba(120,170,255,.35); } #intro #tMoon:focus { border-color: #7fb4ff; box-shadow: 0 0 0 3px rgba(110,170,255,.15), 0 0 28px rgba(100,160,255,.28); }
+  #intro #go { margin-top: 26px; height: 50px; padding: 0 54px; border-radius: 25px; border: 0; background: linear-gradient(90deg, #ff9b3d, #ff6fa0 50%, #6fa8ff); color: #fff; font: 600 15px 'Inter', 'Segoe UI', Helvetica, Arial, sans-serif; letter-spacing: 3px; text-transform: uppercase; cursor: pointer; transition: transform .2s, box-shadow .2s; box-shadow: 0 6px 26px rgba(255,130,120,.35); }
+  #intro #go:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 10px 38px rgba(255,140,140,.55); }
+  #intro .pals { display: flex; justify-content: center; gap: 14px; margin: 26px 0 0; flex-wrap: wrap; }
+  #intro .pal { width: 104px; padding: 12px 8px 10px; display: flex; flex-direction: column; align-items: center; gap: 9px; border-radius: 16px; border: 1px solid rgba(160,185,255,.16); background: rgba(10,13,28,.55); color: #aab6d8; font: 600 11px 'Inter', 'Segoe UI', Arial, sans-serif; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; transition: transform .2s, border-color .2s, box-shadow .2s, color .2s; }
+  #intro .pal:hover { transform: translateY(-3px); color: #fff; }
+  #intro .pal.sel { color: #fff; border-color: var(--glow); box-shadow: 0 0 0 1px var(--glow), 0 0 22px var(--glow); }
+  .sw { position: relative; display: block; width: 62px; height: 40px; }
+  .sw .s, .sw .m { position: absolute; top: 2px; width: 36px; height: 36px; border-radius: 50%; }
+  .sw .s { right: 2px; background: radial-gradient(circle at 35% 32%, var(--s1), var(--s2) 55%, var(--s3)); box-shadow: 0 0 14px var(--s2); }
+  .sw .m { left: 2px; background: radial-gradient(circle at 35% 32%, var(--m2), var(--m1)); box-shadow: 0 0 12px var(--m1); }
+  .sw .m::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 72% 40%, rgba(8,10,22,.0) 0 40%, rgba(8,10,22,.0) 41%); }
+  .sw u { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: var(--st); box-shadow: 0 0 5px var(--st); }
+  .sw u:nth-of-type(1) { left: 26px; top: 0; } .sw u:nth-of-type(2) { left: 30px; top: 36px; } .sw u:nth-of-type(3) { left: 0; top: 18px; }
+  #intro .cust { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0 0 16px; color: #aab6d8; font: 600 11px 'Inter', 'Segoe UI', Arial, sans-serif; letter-spacing: 2px; text-transform: uppercase; }
+  #intro .cust label { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 12px; border-radius: 12px; border: 1px solid rgba(160,185,255,.16); background: rgba(10,13,28,.55); cursor: pointer; }
+  #intro .cust input[type=color] { width: 34px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; }
+  #intro .cust input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } #intro .cust input[type=color]::-webkit-color-swatch { border: 1px solid rgba(255,255,255,.3); border-radius: 8px; }
+  #intro .pal .ring { position: relative; display: block; width: 40px; height: 40px; border-radius: 50%; background: conic-gradient(from 200deg, #4a7bff, #9cc8ff, #fff, #ffd27a, #ff8a1e, #4a7bff); box-shadow: 0 0 16px rgba(150,190,255,.35); }
+  #intro .pal .ring::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: #0b0f22; }
+  #intro .pal .ring::after { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #ffd27a); box-shadow: 0 0 10px #ffd27a; }
+  #intro .pal .bar { display: block; width: 64px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--m1), var(--m2), #fff, var(--s2), var(--s3)); box-shadow: 0 0 10px var(--glow); }
+  
+  #intro .cust input[type=color] { width: 34px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; }
+  #intro #tTitle { display: none !important; }
+  #intro .cust { margin: 18px 0 26px; flex-wrap: wrap; }
+  #intro #cbi { padding: 8px 18px; border-radius: 18px; border: 1px solid rgba(160,185,255,.25); background: rgba(10,13,28,.55); color: #aab6d8; font: 600 11px 'Inter', 'Segoe UI', Arial, sans-serif; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; transition: color .2s, border-color .2s; }
+  #intro #cbi:hover { color: #fff; border-color: rgba(200,220,255,.6); }
+  #cpop { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: rgba(2,4,12,.55); }
+  #cpop.open { display: flex; }
+  #cpop .cbox { width: min(340px, 90vw); padding: 18px 20px 22px; border-radius: 18px; border: 1px solid rgba(160,185,255,.25); background: rgba(10,13,28,.94); color: #cfd8f5; font: 600 12px 'Inter', 'Segoe UI', Arial, sans-serif; letter-spacing: 2px; text-transform: uppercase; box-shadow: 0 10px 50px rgba(0,0,0,.6); }
+  #cpop .ct { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  #cpop .ct button { background: none; border: 0; color: #8a97c0; font-size: 15px; cursor: pointer; }
+  #cpop .seg { display: flex; gap: 8px; }
+  #cpop .seg button { flex: 1; padding: 10px 0; border-radius: 12px; border: 1px solid rgba(160,185,255,.2); background: rgba(20,26,50,.6); color: #aab6d8; font: inherit; letter-spacing: 2px; cursor: pointer; }
+  #cpop .seg button.on { color: #fff; border-color: #cfe0ff; background: rgba(90,120,200,.35); }
+  #cpop .crow { display: none; gap: 12px; margin-top: 16px; }
+  #cpop .crow.show { display: flex; }
+  #cpop .crow label { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  #cpop input[type=color] { width: 100%; height: 46px; padding: 0; border: 1px solid rgba(255,255,255,.25); border-radius: 12px; background: none; cursor: pointer; }
+  #cpop input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } #cpop input[type=color]::-webkit-color-swatch { border: 0; border-radius: 11px; }
+  #cb .mini { display: inline-block; vertical-align: -2px; width: 22px; height: 12px; position: relative; margin-right: 6px; }
+  #cb .mini b { position: absolute; top: 0; width: 12px; height: 12px; border-radius: 50%; }
+  #cb .mini b:first-child { left: 0; background: var(--m2); box-shadow: 0 0 6px var(--m1); } #cb .mini b:last-child { right: 0; background: var(--s2); box-shadow: 0 0 6px var(--s2); }
+  #intro #tTitle { display: block; width: min(520px, 100%); margin: 22px auto 0; height: 44px; box-sizing: border-box; padding: 0 18px; border-radius: 22px; border: 1px solid rgba(160,185,255,.28); background: rgba(8,10,22,.7); color: #f2f6ff; text-align: center; font: 15px 'Inter', 'Segoe UI', Arial, sans-serif; letter-spacing: 1px; outline: none; }
+  #intro #tTitle:focus { border-color: #cfe0ff; box-shadow: 0 0 18px rgba(160,200,255,.3); }
+  #intro #tTitle::placeholder { color: #55618a; }
+  #intro .tip { margin-top: 14px; font-size: 11px; letter-spacing: 1px; color: #6b7aa3; }
+  
+  @media (max-width: 640px) { #intro .row { flex-direction: column; } #intro textarea { height: 22vh; } }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  html, body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+  body.present #cpop { display: none; }
+  @media (max-width: 640px) {
+    #intro .box { padding: 22px 16px 20px; border-radius: 20px; max-height: 96vh; max-height: 96dvh; }
+    #intro h1 { font-size: 26px; letter-spacing: 4px; }
+    #intro p { font-size: 13px; margin-bottom: 18px; }
+    #intro textarea { min-height: 110px; height: 20vh; font-size: 16px; padding: 12px 14px; }
+    #intro .row { gap: 14px; }
+    #intro .cust { gap: 10px; margin: 14px 0 20px; }
+    #intro .pals { margin-top: 18px; }
+    #intro #go { margin-top: 0; width: 100%; max-width: 280px; padding: 0 20px; }
+    #intro .tip { font-size: 10px; }
+    #tg { right: max(10px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); }
+    #tb { right: calc(max(10px, env(safe-area-inset-right)) + 42px); top: max(10px, env(safe-area-inset-top)); gap: 6px; max-width: calc(100vw - 64px); }
+    #tb button { height: 32px; padding: 0 10px; font-size: 12px; }
+    #rec { left: 10px; top: auto; bottom: 14px; }
+    #done { bottom: 10px; padding: 10px; }
+    #done video { width: min(300px, 76vw); }
+  }
+  @media (max-height: 520px) and (orientation: landscape) {
+    #intro .box { padding: 14px 18px; } #intro h1 { font-size: 22px; margin-bottom: 4px; } #intro p { display: none; }
+    #intro textarea { height: 26vh; min-height: 70px; } #intro .cust { margin: 8px 0 10px; } #intro .pals { margin-top: 8px; } #intro #go { margin-top: 0; height: 42px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="intro"><div class="box">
+  <h1>Moon &amp; Sun</h1>
+  <p>Write your own words. The moon and the sun will be built from them, merge, explode, and scatter into a sky of stars. Leave a box empty to use random words.</p>
+  <div class="row">
+    <div class="col"><label class="sunl" for="tSun">&#9728; Sun text</label><textarea id="tSun" dir="auto" placeholder="Write the sun's words here..."></textarea></div>
+    <div class="col"><label class="moonl" for="tMoon">&#9790; Moon text</label><textarea id="tMoon" dir="auto" placeholder="Write the moon's words here..."></textarea></div>
+  </div>
+  <input id="tTitle" maxlength="60" placeholder="Title (optional) \u2014 typed at the start" autocomplete="off">
+  <div class="pals" id="pals"></div>
+  <div class="cust" id="cust"><span>Colors</span><label>Moon<input type="color" id="iMoon" value="#4a8bff"></label><label>Sun<input type="color" id="iSun" value="#ff8a1e"></label></div>
+  <button id="go">Begin</button>
+  <div class="tip">Ctrl + Enter to begin &nbsp;&middot;&nbsp; click the sky to make it explode</div>
+</div></div>
+<button id="tg" title="tools">&#9881;</button>
+<div id="tb">
+  <button id="rb" title="replay (R)">&#8635; replay</button>
+  <button id="eb" title="edit texts">&#9998; texts</button>
+  <button id="sg" title="play / stop the song (first time: choose a file)">&#9835; <span>song</span></button>
+  <button id="vb" title="record the whole animation as a video (MP4 when the browser supports it)">&#9679; record</button>
+  <button id="cb" title="change color palette">&#9680; colors</button>
+  <button id="xb" title="download one ready-to-send HTML file with your texts, colors and song inside">&#10515; export file</button>
+  <button id="hb" title="hide all tools (H)">&#9974; present</button>
+</div>
+<input type="file" id="sf" accept="audio/*" hidden>
+<div id="rec"><i></i><span>REC 0:00</span></div>
+<div id="toast"></div>
+<div id="cpop"><div class="cbox"><div class="ct"><span>Colors</span><button id="cx" type="button">&#10005;</button></div><div class="seg"><button type="button" data-m="classic">Classic</button><button type="button" data-m="custom">Custom</button></div><div class="crow" id="crow"><label>Moon<input type="color" id="cMoon" value="#4a8bff"></label><label>Sun<input type="color" id="cSun" value="#ff8a1e"></label></div></div></div>
+<div id="done">
+  <video id="pv" controls playsinline></video>
+  <div class="dr"><span id="dt">Video ready</span><a id="dl" download="moon-sun.webm" href="#">&#8681; Download</a><a id="nt" target="_blank" rel="noopener" href="#">&#8599; Open in new tab</a><button id="dx">&#10005;</button></div>
+  <div class="dh" id="dg" style="display:none">This browser can only record WebM. For phones and Instagram, convert it to MP4 (VLC, HandBrake or any online converter), or record in the latest Chrome / Edge, which can save MP4 directly.</div>
+  <div class="dh">If nothing downloads: right-click the video above &rarr; <b>Save video as&hellip;</b> (or use the &#8942; menu on the player).</div>
+</div>
+<div id="hint">click</div>
+<audio id="bgm" src="blue.mp3" loop preload="auto"></audio>
+<script>
+/* ---------- YOUR OWN TEXT (optional) ----------
+   Put any text you like between the backticks.
+   Words are written in order, top to bottom, and loop if the shape is bigger than the text.
+   Leave empty to use random words. */
+let MOON_TEXT = ``;
+let SUN_TEXT  = ``;
+
+/* ---------- timing ---------- */
+const CAM_HOLD = 5000;      // ms to stay on the moon & sun once they are complete
+const CAM_DUR  = 9000;      // ms the camera takes to glide down
+const CAM_END_FRAC = 0.77;
+const HOLD2 = 450;    // ms from the click until the words start to spiral in (the light starts at the click)
+const GATHER_MS = 1600; // moon & sun -> galaxy
+const SPIN_MS   = 5400; // galaxy spins faster and collapses
+const CONV  = GATHER_MS + SPIN_MS;
+const GF = GATHER_MS / CONV;   // ms the words spiral in and the two merge
+const FLY   = 2800;   // ms the explosion takes to scatter the words as stars
+
+const WORDS = ("dream light night silent orbit star drift calm echo glow tide wave moon dust cloud sky " +
+  "ember flame fire dawn shine burn gold heat spark rise day summer blaze warm amber ray " +
+  "wonder whisper story river stone wind garden shadow memory ocean breeze velvet crystal " +
+  "journey horizon thunder dance wild bloom silver quiet secret magic infinite cosmos pulse " +
+  "future hope vision sunset twilight eclipse galaxy planet comet aurora meteor lunar solar").split(" ");
+
+const LAYERS = [
+  { size: 8,    alpha: 0.45, p: 0.35 },
+  { size: 10,   alpha: 0.75, p: 0.40 },
+  { size: 11.5, alpha: 1.00, p: 0.25 },
+  { size: 9,    alpha: 0.90, p: 0 },    // sun fill (small, dense)
+];
+const MAIN = 3, SUNFILL = 3;
+const ROW_H = 11;
+const MOUSE_R = 80;
+
+let MOON_STOPS  = [[50,110,235],[120,175,255],[255,255,255]];
+let SUN_STOPS   = [[255,244,130],[255,196,50],[255,140,30],[245,80,25],[220,40,30]];
+const PALETTES = {
+  classic: { name: "Classic", moon: [[50,110,235],[120,175,255],[255,255,255]], sun: [[255,244,130],[255,196,50],[255,140,30],[245,80,25],[220,40,30]], star: [255,255,255], gm: "110,170,255", gs1: "255,120,30", gs2: "255,215,90", sw: "linear-gradient(90deg,#4a7bff,#fff,#ff8a1e)" },
+};
+let TITLE = "", curPal = "classic", STAR_RGB = [255, 255, 255], STAR_CSS = "rgb(255,255,255)", GL_MOON = "110,170,255", GL_S1 = "255,120,30", GL_S2 = "255,215,90";
+function applyPalette(n) {
+  const p = PALETTES[n] || PALETTES.classic; curPal = PALETTES[n] ? n : "classic";
+  MOON_STOPS = p.moon; SUN_STOPS = p.sun; STAR_RGB = p.star; STAR_CSS = `rgb(${p.star.join(",")})`;
+  GL_MOON = p.gm; GL_S1 = p.gs1; GL_S2 = p.gs2;
+}
+const GRASS_STOPS = [[16,62,58],[26,100,70],[58,148,82]];
+const BLUE_STOPS  = [[70,140,255],[140,200,255],[215,238,255]];
+const ORANGE_STOPS= [[255,105,30],[255,158,50],[255,214,110]];
+
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d", { alpha: false });
+let layerWords = [[], [], [], []];
+let ground = null, groundWords = [], gTop = 0;
+let cam = 0, autoCam = false, lastNow = 0;
+let startTime = 0, topDone = 0, W = 0, H = 0, WH = 0, dpr = 1, camEnd = 0;
+let geo = {}, girlGlow = [], GZ = 1, seaWords = [], foamWords = [], extraStars = [], starInfo = {}, blastEl = Infinity;
+const view = { z: 1, x: 0, y: 0 };
+const mouse = { x: -9999, y: -9999 };
+
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const clamp01 = t => Math.max(0, Math.min(1, t));
+function gradColor(stops, t) {
+  t = clamp01(t);
+  const n = stops.length - 1, f = t * n;
+  const i = Math.min(n - 1, Math.floor(f)), u = f - i;
+  const a = stops[i], b = stops[i + 1];
+  return `rgb(${Math.round(a[0] + (b[0] - a[0]) * u)},${Math.round(a[1] + (b[1] - a[1]) * u)},${Math.round(a[2] + (b[2] - a[2]) * u)})`;
+}
+function pickLayer() {
+  let r = Math.random(), s = 0;
+  for (let i = 0; i < MAIN; i++) { s += LAYERS[i].p; if (r < s) return i; }
+  return MAIN - 1;
+}
+
+/* word feeds: custom text in order, or random words */
+const toSeq = s => s.split(/\s+/).filter(Boolean).flatMap(t => {
+  if (t.length <= 14) return [t];
+  const o = []; for (let i = 0; i < t.length; i += 12) o.push(t.slice(i, i + 12)); return o;
+});
+const mkFeed = seq => ({ seq, i: 0, pend: null });
+let feeds;
+function peek(f) {
+  if (f.seq.length) return f.seq[f.i % f.seq.length];
+  return f.pend || (f.pend = pick(WORDS));
+}
+function take(f) { if (f.seq.length) f.i++; else f.pend = null; }
+
+/* generic "fill a mask with words" scanner */
+function scanMask(data, mw, mh, o) {
+  const inside = (x, y) => {
+    x = Math.round(x); y = Math.round(y);
+    if (x < 0 || y < 0 || x >= mw || y >= mh) return false;
+    return data[(y * mw + x) * 4 + 3] > 128;
+  };
+  const fits = (x0, x1, y) => {
+    for (let x = x0; x <= x1; x += 4) {
+      if (!inside(x, y) || !inside(x, y - o.dy) || !inside(x, y + o.dy)) return false;
+    }
+    return inside(x1, y) && inside(x1, y - o.dy) && inside(x1, y + o.dy);
+  };
+  for (let y = o.rowH; y < mh; y += o.rowH) {
+    let x = 0;
+    while (x < mw) {
+      if (!inside(x, y)) { x += 4; continue; }
+      const f = o.feed(x, y);
+      const li = o.pickLi();
+      const charW = LAYERS[li].size * 0.6;
+      const w = peek(f), wpx = w.length * charW;
+      if (fits(x, x + wpx, y)) {
+        take(f); f.fails = 0;
+        o.onPlace({ cx: x + wpx / 2, y, w, li, wpx, charW });
+        x += wpx + charW * o.gapF;
+      } else {
+        if (!f.seq.length) f.pend = null;
+        else if ((f.fails = (f.fails || 0) + 1) > 40) { take(f); f.fails = 0; }
+        x += 4;
+      }
+    }
+  }
+}
+
+/* ---------- top scene masks: crescent moon / sun disc ---------- */
+function buildTopMask(which) {
+  const m = document.createElement("canvas");
+  m.width = W; m.height = H;
+  const g = m.getContext("2d");
+  const { mx, my, R, sx, sy, sr } = geo;
+  g.fillStyle = "#000";
+  if (which === "moon") {
+    g.beginPath(); g.arc(mx, my, R, 0, Math.PI * 2); g.fill();
+    g.globalCompositeOperation = "destination-out";
+    g.beginPath(); g.arc(mx + R * 0.42, my - R * 0.12, R * 0.82, 0, Math.PI * 2); g.fill();
+  } else {
+    g.beginPath(); g.arc(sx, sy, sr + 3, 0, Math.PI * 2); g.fill();
+  }
+  return g.getImageData(0, 0, W, H).data;
+}
+
+/* ---------- a girl lying on her back, seen from above ----------
+   Local units: head at y≈12, feet at y≈104. side = +1 means the other girl is on her right. */
+function girlParts(side, style) {
+  const blob = (g, pts) => {
+    g.beginPath(); g.moveTo(pts[0], pts[1]);
+    for (let i = 2; i < pts.length; i += 6) g.bezierCurveTo(...pts.slice(i, i + 6));
+    g.closePath(); g.fill();
+  };
+  const limb = (g, pts, w) => {
+    g.lineWidth = w; g.beginPath(); g.moveTo(pts[0], pts[1]);
+    for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+    g.stroke();
+  };
+  const oval = (g, x, y, rx, ry) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); };
+  const o = -side; // outer side
+  const blue = style === "blue";
+  const hairBack = blue
+    ? g => { oval(g, 0, 10, 10.5, 11); oval(g, 0, -6, 6.5, 6); }
+    : g => blob(g, [0,-4, 14,-6, 16,6, 13,16,  14,22, 10,26, 4,25,  2,27, -2,27, -4,25,  -10,26, -14,22, -13,16,  -16,6, -14,-6, 0,-4]);
+  const dressShape = blue
+    ? [-11,25, -5,22, 5,22, 11,25,  9,33, 7,38, 7,43,  12,48, 16,53, 18,58,  8,61, -8,61, -18,58,  -16,53, -12,48, -7,43,  -7,38, -9,33, -11,25]
+    : [-9,25, -4,22, 4,22, 9,25,  8,30, 7,34, 6,38,  14,40, 20,50, 22,58,  8,62, -8,62, -22,58,  -20,50, -14,40, -6,38,  -7,34, -8,30, -9,25];
+  return [
+    { tone: "hair", draw: hairBack },
+    { tone: "skin", draw: g => { limb(g, [-7,50, -9,80, -10,101], 6); limb(g, [7,50, 9,80, 11,101], 6);
+        oval(g, -10.5, 103, 3.6, 5); oval(g, 11.5, 103, 3.6, 5); } },
+    { tone: "skin", draw: g => { limb(g, [side*9,28, side*19,42, side*29,54], 5); oval(g, side*29.5, 55, 3.4, 3.4);
+        limb(g, [o*9,28, o*22,36, o*25,22], 5); oval(g, o*25, 20, 3.2, 3.8); } },
+    { tone: "dress", draw: g => blob(g, dressShape) },
+    { tone: "skin", draw: g => { limb(g, [0,19, 0,25], 5); oval(g, 0, 12, 8, 9.5); } },
+    { tone: "hair", draw: g => blob(g, [-8.5,11,  -9,-1, 9,-1, 8.5,11,  5,5, 1,5, -2,6,  -5,7, -7,9, -8.5,11]) },
+  ];
+}
+
+const TONES = {
+  blue:   { hair: [45,105,245],  skin: [215,238,255], dress: [95,180,255] },
+  orange: { hair: [255,214,50],   skin: [255,226,180], dress: [255,170,60] },
+};
+
+/* grass + girls are painted once onto an offscreen canvas */
+function buildGround() {
+  gTop = H * 1.0;
+  const gh = Math.ceil(WH - gTop);
+  ground = document.createElement("canvas");
+  GZ = Math.max(1, Math.min(3, 8000 / (W * dpr)));
+  ground.width = Math.round(W * dpr * GZ); ground.height = Math.round(gh * dpr * GZ);
+  const g = ground.getContext("2d");
+  g.scale(dpr * GZ, dpr * GZ);
+  g.textAlign = "center"; g.textBaseline = "middle";
+  groundWords = []; girlGlow = []; seaWords = []; foamWords = [];
+
+  const u = Math.min(H * 0.0042, W * 0.0058) * 0.30;
+  const meadowY = H * 1.2;
+  const girls = [
+    { side: 1,  cx: W * 0.75 - 31 * u, dy: 0, tilt: -0.09, style: "blue",   tone: TONES.blue,   glow: "80,150,255" },
+    { side: -1, cx: W * 0.75 + 31 * u, dy: 0, tilt: 0.09,  style: "orange", tone: TONES.orange, glow: "255,135,40" },
+  ];
+  const top = H * 1.56 - gTop - 52 * u;
+  const pose = (c, gl) => {
+    c.translate(gl.cx, top + 52 * u + gl.dy); c.rotate(gl.tilt); c.scale(u, u); c.translate(0, -52);
+  };
+
+  const mask = document.createElement("canvas");
+  mask.width = W; mask.height = gh;
+  const m = mask.getContext("2d", { willReadFrequently: true });
+  const style = c => { c.fillStyle = c.strokeStyle = "#000"; c.lineCap = c.lineJoin = "round"; };
+
+  const stamp = (word, x, y, size, color, alpha) => {
+    g.font = size + "px 'Courier New', monospace";
+    g.globalAlpha = alpha; g.fillStyle = color; g.fillText(word, x, y);
+    groundWords.push({ t: word, x, y: y + gTop, size, color });
+  };
+
+  /* grass: tiny words on a rolling meadow, with a clear halo around the girls */
+  style(m);
+  const domeCx = W * 0.75, domeR = Math.min(W * 0.11, H * 0.18), domeCy = H * 1.56 - gTop;
+  const rockRy = domeR * 0.75;
+  const ROCK_STOPS = [[52,50,58],[88,84,90],[132,124,120]];
+  const rockF = a => 1 + 0.08 * Math.sin(a * 5) + 0.05 * Math.sin(a * 11 + 1) + 0.04 * Math.sin(a * 17 + 2);
+  const rockPath = (c, k = 1) => {
+    c.beginPath();
+    for (let i = 0; i <= 80; i++) {
+      const a = (i / 80) * Math.PI * 2;
+      const f = rockF(a);
+      const px = domeCx + Math.cos(a) * domeR * f * k, py = domeCy + Math.sin(a) * rockRy * f * k;
+      if (i) c.lineTo(px, py); else c.moveTo(px, py);
+    }
+    c.closePath();
+  };
+  rockPath(m); m.fill();
+  m.globalCompositeOperation = "destination-out";
+  for (const gl of girls) {
+    m.save(); pose(m, gl); style(m);
+    for (const p of girlParts(gl.side, gl.style)) {
+      m.shadowColor = "#000"; m.shadowBlur = 9 * u; p.draw(m); p.draw(m);
+    }
+    m.restore();
+  }
+  const gd = m.getImageData(0, 0, W, gh).data;
+  const free = (x, y) => gd[(y * W + Math.min(W - 1, Math.round(x))) * 4 + 3] > 128;
+  for (let y = 3; y < gh; y += 7) {
+    let x = Math.random() * 10;
+    while (x < W) {
+      const w = pick(WORDS), wpx = w.length * 4.8;
+      if (!(free(x, y) && free(x + wpx / 2, y) && free(x + wpx, y))) { x += 3; continue; }
+      stamp(w, x + wpx / 2, y, 8, gradColor(ROCK_STOPS, (y - (domeCy - rockRy)) / (rockRy * 2) + (Math.random() - 0.5) * 0.4), 1);
+      x += wpx + 2;
+    }
+  }
+
+  /* sea: wavy rows of words everywhere except the grass dome */
+  const SEA_STOPS = [[20,60,140],[40,120,210],[150,215,255]];
+  const sm = document.createElement("canvas"); sm.width = W; sm.height = gh;
+  const sg = sm.getContext("2d", { willReadFrequently: true });
+  const seaTop = H * 1.33 - gTop;
+  sg.fillStyle = "#000"; sg.beginPath(); sg.moveTo(0, gh);
+  for (let x = 0; x <= W + 8; x += 8) sg.lineTo(x, seaTop + Math.sin(x / W * Math.PI * 7) * H * 0.01);
+  sg.lineTo(W, gh); sg.fill();
+  sg.globalCompositeOperation = "destination-out";
+  
+  rockPath(sg, 0.95); sg.fill();
+  const sd = sg.getImageData(0, 0, W, gh).data;
+  const sfree = (x, y) => { x = Math.min(W - 1, Math.round(x)); y = Math.min(gh - 1, Math.max(0, Math.round(y))); return sd[(y * W + x) * 4 + 3] > 128; };
+  const CS = 3, gw3 = Math.ceil(W / CS) + 2, gh3 = Math.ceil(gh / CS) + 2;
+  const occ = new Uint8Array(gw3 * gh3);
+  const occFree = (x0, x1, y) => {
+    for (let cy = Math.max(0, Math.floor((y - 3) / CS)); cy <= Math.floor((y + 3) / CS); cy++)
+      for (let cx = Math.max(0, Math.floor(x0 / CS)); cx <= Math.floor(x1 / CS); cx++)
+        if (cx < gw3 && cy < gh3 && occ[cy * gw3 + cx]) return false;
+    return true;
+  };
+  const occMark = (x0, x1, y) => {
+    for (let cy = Math.max(0, Math.floor((y - 3) / CS)); cy <= Math.floor((y + 3) / CS); cy++)
+      for (let cx = Math.max(0, Math.floor(x0 / CS)); cx <= Math.floor(x1 / CS); cx++)
+        if (cx < gw3 && cy < gh3) occ[cy * gw3 + cx] = 1;
+  };
+  for (let y = 3; y < gh; y += 5) {
+    let x = Math.random() * 10;
+    while (x < W) {
+      const w = pick(WORDS), wpx = w.length * 4.3;
+      const ph = x * 0.025 + y * 0.06, wy = y + Math.sin(ph) * 3.5;
+      if (!(sfree(x, y) && sfree(x + wpx / 2, y) && sfree(x + wpx, y))) { x += 2; continue; }
+      const crest = 0.5 + 0.5 * Math.sin(ph);
+      occMark(x, x + wpx, y);
+      seaWords.push({ t: w, x: x + wpx / 2, y: y + gTop, ph, color: gradColor(SEA_STOPS, (y / gh) * 0.4 + crest * 0.5 + (Math.random() - 0.5) * 0.15) });
+      x += wpx + 2;
+    }
+  }
+
+  /* fill any gap in the ring of water around the rock */
+  const inRing = (x, y) => {
+    const nx = (x - domeCx) / domeR, ny = (y - domeCy) / rockRy;
+    const rr = Math.hypot(nx, ny), f = rockF(Math.atan2(ny, nx));
+    return rr > f * 0.97 && rr < f + 0.9;
+  };
+  for (let y = Math.max(3, domeCy - rockRy * 1.9); y < Math.min(gh - 3, domeCy + rockRy * 1.9); y += 4) {
+    let x = Math.max(0, domeCx - domeR * 1.9);
+    const xe = Math.min(W - 4, domeCx + domeR * 1.9);
+    while (x < xe) {
+      const w = pick(WORDS), wpx = w.length * 4.3;
+      if (inRing(x, y) && inRing(x + wpx / 2, y) && inRing(x + wpx, y) && occFree(x, x + wpx, y)) {
+        const ph = x * 0.025 + y * 0.06, crest = 0.5 + 0.5 * Math.sin(ph);
+        occMark(x, x + wpx, y);
+        seaWords.push({ t: w, x: x + wpx / 2, y: y + gTop, ph, color: gradColor(SEA_STOPS, (y / gh) * 0.4 + crest * 0.5 + (Math.random() - 0.5) * 0.15) });
+        x += wpx + 2;
+      } else x += 2;
+    }
+  }
+
+  /* girls: letter by letter on a fine grid, so the outline stays sharp */
+  const layer = document.createElement("canvas");
+  layer.width = W; layer.height = gh;
+  const lg = layer.getContext("2d", { willReadFrequently: true });
+  for (const gl of girls) {
+    for (const p of girlParts(gl.side, gl.style)) {
+      lg.clearRect(0, 0, W, gh);
+      lg.save(); pose(lg, gl); style(lg); p.draw(lg); lg.restore();
+      const d = lg.getImageData(0, 0, W, gh).data;
+      const on = (x, y) => d[(y * W + x) * 4 + 3] > 128;
+      // clear what lies under this part, leaving a thin dark edge
+      g.save(); g.globalAlpha = 1; g.globalCompositeOperation = "destination-out";
+      g.shadowColor = "#000"; g.shadowBlur = 8 * u * dpr * GZ; g.drawImage(layer, 0, 0, W, gh); g.restore();
+      const rgb = gl.tone[p.tone];
+      let word = pick(WORDS), i = 0;
+      for (let y = 2; y < gh; y += 4) {
+        let run = "", start = 0;
+        const flush = end => {
+          if (run) stamp(run, (start + end) / 2, y, 5,
+            `rgb(${rgb.map(v => Math.round(v * (0.88 + Math.random() * 0.12))).join(",")})`, 1);
+          run = "";
+        };
+        for (let x = 0; x < W - 3; x += 3) {
+          if (on(x + 1, y)) {
+            if (!run) start = x;
+            run += word[i++];
+            if (i >= word.length) { word = pick(WORDS); i = 0; flush(x + 3); }
+          } else flush(x);
+        }
+        flush(W);
+      }
+    }
+    girlGlow.push({ x: gl.cx, y: gTop + top + 52 * u + gl.dy, r: 75 * u, rgb: gl.glow });
+  }
+  g.globalAlpha = 1;
+}
+
+function build() {
+  W = window.innerWidth; H = window.innerHeight;
+  dpr = Math.min(window.devicePixelRatio || 1, W < 700 ? 2 : 4);
+  canvas.style.width = W + "px"; canvas.style.height = H + "px";
+  WH = H * 1.8; camEnd = H * CAM_END_FRAC;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  feeds = {
+    moon: mkFeed(toSeq(MOON_TEXT)), sun: mkFeed(toSeq(SUN_TEXT)),
+  };
+
+  const portrait = W < H * 0.85;
+  const R = portrait ? Math.min(W * 0.34, H * 0.2) : Math.min(W * 0.22, H * 0.36);
+  geo = portrait
+    ? { mx: W * 0.5 + R * 0.1, my: H * 0.26, R, sx: W * 0.5, sy: H * 0.72, sr: R * 0.6 }
+    : { mx: W * 0.27, my: H * 0.5, R, sx: W * 0.73, sy: H * 0.5, sr: R * 0.6 };
+  const { mx, my, sx, sy, sr } = geo;
+  layerWords = [[], [], [], []];
+  let maxD = 0;
+
+  /* ---- moon + sun disc (horizontal rows) ---- */
+  const add = (p, li, kind, color) => {
+    const d = (p.y / H) * 5000 + Math.random() * 500;
+    maxD = Math.max(maxD, d);
+    layerWords[li].push({ t: p.w, x: p.cx, y: p.y, kind, color, li, d, ph: Math.random() * Math.PI * 2 });
+  };
+  scanMask(buildTopMask("moon"), W, H, {
+    rowH: ROW_H, dy: 4, gapF: 0.8, pickLi: pickLayer, feed: () => feeds.moon,
+    onPlace(p) {
+      const d = Math.hypot(p.cx - (mx + R * 0.42), p.y - (my - R * 0.12));
+      add(p, p.li, "moon", gradColor(MOON_STOPS, (d - R * 0.8) / (R * 0.65) + (Math.random() - 0.5) * 0.15));
+    }
+  });
+  const sunData = buildTopMask("sun");
+  for (let pass = 0; pass < 1; pass++) {
+    scanMask(sunData, W, H, {
+      rowH: pass ? 16 : 12, dy: 2, gapF: pass ? 2.5 : 0.25, pickLi: () => pass ? 1 : SUNFILL, feed: () => feeds.sun,
+      onPlace(p) {
+        const d = Math.hypot(p.cx - sx, p.y - sy);
+        add(p, p.li, "disc", gradColor(SUN_STOPS, (d / sr) * 0.55 + (Math.random() - 0.5) * 0.12));
+      }
+    });
+  }
+
+  /* ---- sun rays: words written ALONG each ray, rotated ---- */
+  const r0 = sr + R * 0.13;
+  const tiers = [
+    { n: 12, off: 0,   lines: [[0, 1], [-9, 0.8], [9, 0.8]], len: R * 0.62, dir: 1 },
+    { n: 12, off: 0.5, lines: [[0, 1]], len: R * 0.34, dir: 1 },
+  ];
+  const fs = feeds.sun;
+  for (const tier of tiers) {
+    for (let i = 0; i < tier.n; i++) {
+      const a = ((i + tier.off) / tier.n) * Math.PI * 2;
+      for (const [off, frac] of tier.lines) {
+        let r = r0, fails = 0;
+        const end = r0 + tier.len * frac;
+        for (;;) {
+          const li = Math.random() < 0.55 ? 0 : 1;
+          const charW = LAYERS[li].size * 0.6;
+          const w = peek(fs), wpx = w.length * charW;
+          if (r + wpx > end) {
+            if (!fs.seq.length) fs.pend = null;
+            if (fs.seq.length || ++fails > 3) break;
+            continue;
+          }
+          take(fs);
+          const rc = r + wpx / 2;
+          const tt = (rc - r0) / tier.len;
+          const py0 = sy + Math.sin(a) * rc + Math.cos(a) * off;
+          const d = (py0 / H) * 5000 + Math.random() * 500;
+          maxD = Math.max(maxD, d);
+          layerWords[li].push({
+            t: w, kind: "ray", li, a, r: rc, off, dir: tier.dir,
+            color: gradColor(SUN_STOPS, 0.42 + 0.58 * clamp01(tt) + (Math.random() - 0.5) * 0.08),
+            d, ph: Math.random() * Math.PI * 2, ox: 0, oy: 0
+          });
+          r += wpx + charW * 0.8;
+        }
+      }
+    }
+  }
+  topDone = maxD + 700;
+
+  /* star destinations for the explosion */
+  for (const L of layerWords) for (const w of L) {
+    w.sx = Math.random() * W; w.sy = Math.random() * H;
+    w.ja = Math.random() * Math.PI * 2; w.jr = Math.random() * 14; w.dl = Math.random();
+    w.rgb = w.color.match(/\d+/g).map(Number); w.sph = w.ph;
+    w.gt = Math.random() < 0.2 ? Math.random() * 0.14 : 0.05 + 0.95 * Math.pow(Math.random(), 0.8);
+    w.garm = (w.kind === "moon" ? 0 : 1) + 2 * Math.floor(Math.random() * 2);
+    w.gj = (Math.random() + Math.random() - 1) * 0.1 * (0.4 + w.gt); w.gs = Math.random() + Math.random() - 1;
+  }
+
+  /* group the words into precise star shapes (words are trimmed at the tips so the outline stays sharp) */
+  {
+    const pool = [];
+    for (const L of layerWords) for (const w of L) pool.push(w);
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    const CW = 2.7, RH = 5.0, placed = [];
+    const starPoly = (R, pts, inner, rot) => {
+      const p = [];
+      for (let i = 0; i < pts * 2; i++) { const a = rot + i * Math.PI / pts - Math.PI / 2, r = i % 2 ? R * inner : R; p.push([Math.cos(a) * r, Math.sin(a) * r]); }
+      return p;
+    };
+    const inPoly = (p, x, y) => {
+      let c = false;
+      for (let i = 0, j = p.length - 1; i < p.length; j = i++)
+        if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c;
+      return c;
+    };
+    let pi = 0;
+    for (let att = 0; att < 4000 && pi < pool.length; att++) {
+      const R = 28 + Math.pow(Math.random(), 1.3) * 44;
+      const four = Math.random() < 0.22;
+      const poly = starPoly(R, four ? 4 : 5, four ? 0.3 : 0.4, Math.random() * 0.5 - 0.25);
+      const cx = R + 12 + Math.random() * (W - 2 * R - 24), cy = R + 12 + Math.random() * (H - 2 * R - 24);
+      if (placed.some(s => Math.hypot(s.cx - cx, s.cy - cy) < (s.R + R) * 0.95 + 4)) continue;
+      const ok = (x, y) => inPoly(poly, x, y) && inPoly(poly, x, y - 1.8) && inPoly(poly, x, y + 1.8);
+      const slots = []; let k = pi;
+      for (let y = -R + 1; y <= R - 1 && k < pool.length; y += RH) {
+        let x = -R - 1;
+        while (x < R && k < pool.length) {
+          if (!ok(x, y)) { x += 1; continue; }
+          let x1 = x; while (x1 < R && ok(x1 + 1, y)) x1++;
+          let cur = x;
+          while (k < pool.length) {
+            const len = pool[k].t.length, n = Math.min(len, Math.floor((x1 - cur) / CW));
+            if (n < Math.min(2, len)) break;
+            slots.push([k, cur + n * CW / 2, y, n]); k++; cur += n * CW + CW;
+          }
+          x = x1 + 2;
+        }
+      }
+      if (slots.length < 5) continue;
+      const ph = Math.random() * 6.28; placed.push({ cx, cy, R, ph });
+      for (const [idx, dx, dy, n] of slots) { const w = pool[idx]; w.ts = w.t.slice(0, n); w.sx = cx + dx; w.sy = cy + dy; w.sph = ph; }
+      pi = k;
+    }
+    for (let i = pi; i < pool.length; i++) pool[i].gone = true;
+    starInfo = { stars: placed.length, used: pi, total: pool.length, list: placed };
+  }
+  extraStars = [];
+  const STAR_COLS = [STAR_CSS];
+  const GLYPHS = ["*", "+", ".", "\u00b7"];
+  for (let i = 0; i < Math.round(W * H / 9000); i++)
+    extraStars.push({ t: pick(GLYPHS), x: Math.random() * W, y: Math.random() * H, size: 4 + Math.random() * 3,
+      col: pick(STAR_COLS), ph: Math.random() * 6.28, dl: Math.random() });
+
+  startTime = performance.now(); blastEl = Infinity;
+  const hint = document.getElementById("hint"); if (hint) hint.style.opacity = 0.55;
+}
+
+function glow(x, y, r, rgb, a) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, `rgba(${rgb},${a})`);
+  g.addColorStop(0.5, `rgba(${rgb},${a * 0.35})`);
+  g.addColorStop(1, `rgba(${rgb},0)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+}
+
+const ease3 = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+function frame(now) {
+  ctx.fillStyle = "#07080f"; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.translate(view.x, view.y); ctx.scale(view.z, view.z);
+  const M = { x: (mouse.x - view.x) / view.z, y: (mouse.y - view.y) / view.z };
+  const el = now - startTime;
+  const dt = Math.min(50, now - (lastNow || now)); lastNow = now;
+  const { mx, my, R, sx, sy } = geo;
+
+  // camera: holds on the moon & sun, then glides down (scrolling takes over)
+  if (autoCam) cam = target = clamp01((el - topDone - CAM_HOLD) / CAM_DUR);
+  else cam += (target - cam) * (1 - Math.exp(-dt / 120));
+  const ce = autoCam ? ease3(cam) : cam;
+  const camY = ce * camEnd;
+
+  // the sky shrinks and stays above the girls
+  const sk = 1 - 0.5 * ce;
+  const tx0 = W / 2 * (1 - sk), ty0 = (H * 0.5 + (H * 0.24 - H * 0.5) * ce) - H * 0.5 * sk;
+  const msx = (M.x - tx0) / sk, msy = (M.y - ty0) / sk;
+
+  const moonDx = Math.sin(now / 3200) * 3, moonDy = Math.sin(now / 2400) * 7;
+  const breath = 1 + 0.025 * Math.sin(now / 1200);
+  const rayAng = now / 1000 * 0.05;
+  const cxm = W / 2, cym = H / 2;
+  const tC = blastEl + HOLD2, tB = tC + CONV;
+  const pc = clamp01((el - tC) / CONV), pcE = pc * pc * pc;
+  const qs = clamp01((el - tB) / FLY);
+  const gk = 1 - pcE;
+  let shk = 0;
+  if (el < tB && pc > 0.7) shk = (pc - 0.7) / 0.3 * 3;
+  else if (el >= tB && el < tB + 800) shk = 14 * Math.pow(1 - (el - tB) / 800, 2);
+  if (shk) ctx.translate((Math.random() - 0.5) * 2 * shk, (Math.random() - 0.5) * 2 * shk);
+
+  {
+    let zc = 1;
+    if (el < tB) { const s = pc * pc * (3 - 2 * pc); zc = 1 + 0.4 * s; }
+    else {
+      const tt = el - tB;
+      if (tt < 350) { const q = 1 - Math.pow(1 - tt / 350, 3); zc = 1.4 + (0.9 - 1.4) * q; }
+      else { const q = clamp01((tt - 350) / 2000), e2 = q * q * (3 - 2 * q); zc = 0.9 + 0.1 * e2; }
+    }
+    if (zc !== 1) { ctx.translate(cxm, cym); ctx.scale(zc, zc); ctx.translate(-cxm, -cym); }
+  }
+  ctx.save();
+  ctx.translate(tx0, ty0); ctx.scale(sk, sk);
+  if (pc > 0 && pc < 1) {
+    const p1g = clamp01(pc / GF), impg = clamp01(((pc - GF) / (1 - GF) - 0.72) / 0.28), Rg2 = Math.min(W, H) * 0.44;
+    ctx.save(); ctx.translate(cxm, cym); ctx.rotate(-0.35); ctx.scale(1, 0.56);
+    glow(0, 0, Rg2 * (1 - 0.5 * impg), "190,205,255", 0.06 * p1g * (1 - impg));
+    glow(0, 0, Rg2 * 0.38, "255,255,255", 0.11 * p1g * (1 - impg));
+    ctx.restore();
+  }
+  if (gk > 0.01) {
+    glow(mx + moonDx + R * 0.1, my + moonDy, R * 1.7, GL_MOON, 0.16 * gk);
+    glow(sx, sy, R * 1.9 * breath, GL_S1, (0.22 + 0.04 * Math.sin(now / 1200)) * gk);
+    glow(sx, sy, geo.sr * 1.15, GL_S2, 0.22 * gk);
+  }
+
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "center";
+
+  for (let li = 0; li < LAYERS.length; li++) {
+    const L = LAYERS[li];
+    ctx.font = L.size + "px 'Courier New', monospace";
+    for (const w of layerWords[li]) {
+      const t = (el - w.d) / 700;
+      if (t < 0) continue;
+      const k = Math.min(1, t);
+      const ease = 1 - Math.pow(1 - k, 3);
+
+      let px, py, rot = 0;
+      if (w.kind === "moon") { px = w.x + moonDx; py = w.y + moonDy; }
+      else if (w.kind === "disc") { px = sx + (w.x - sx) * breath; py = sy + (w.y - sy) * breath; }
+      else {
+        const ang = w.a + w.dir * rayAng;
+        const ux = Math.cos(ang), uy = Math.sin(ang), rr = w.r * breath;
+        px = sx + ux * rr - uy * w.off;
+        py = sy + uy * rr + ux * w.off;
+        rot = ux >= 0 ? ang : ang + Math.PI;
+      }
+
+      let galA = 1, colMix = pcE * 0.85;
+      if (pc > 0) {
+        const p1 = clamp01(pc / GF), p1e = p1 * p1 * (3 - 2 * p1), pt = clamp01((pc - GF) / (1 - GF));
+        const Rg = Math.min(W, H) * 0.44, imp = clamp01((pt - 0.72) / 0.28), radF = 1 - 0.97 * imp * imp;
+        const sp = 0.9 * pt + 5 * pt * pt * pt * pt + 0.6 * p1e, t = w.gt;
+        const th = w.garm * Math.PI / 2 + 5.0 * Math.log(1 + 2.2 * t) / Math.log(3.2) + w.gj + sp / (0.5 + 0.8 * t);
+        const rr = Rg * t * radF * (1 + w.gs * 0.06), ct = Math.cos(-0.35), st2 = Math.sin(-0.35), fl = 0.56;
+        const ex = Math.cos(th) * rr, ey = Math.sin(th) * rr * fl;
+        const gx = cxm + ex * ct - ey * st2 + Math.cos(w.ja) * w.jr * pcE;
+        const gy = cym + ex * st2 + ey * ct + Math.sin(w.ja) * w.jr * pcE;
+        const swirl = Math.sin(Math.PI * p1e) * 0.35 * (w.garm % 2 ? 1 : -1), cs = Math.cos(swirl), sn = Math.sin(swirl);
+        const ddx = gx - px, ddy = gy - py;
+        px += (ddx * cs - ddy * sn) * p1e; py += (ddx * sn + ddy * cs) * p1e;
+        const ex2 = Math.cos(th + 0.03) * rr, ey2 = Math.sin(th + 0.03) * rr * fl;
+        const tx = (ex2 - ex) * ct - (ey2 - ey) * st2, ty = (ex2 - ex) * st2 + (ey2 - ey) * ct;
+        let tang = Math.atan2(ty, tx); if (Math.abs(tang) > Math.PI / 2) tang += Math.PI;
+        rot = rot * (1 - p1e) + tang * p1e;
+        if (qs === 0) ctx.font = (L.size * (1 - 0.38 * p1e)).toFixed(1) + "px 'Courier New', monospace";
+        galA = 1 - p1e * (1 - (0.38 + 0.62 * Math.pow(1 - t, 0.8)));
+        colMix = Math.min(1, pcE * 0.85 + (1 - pcE) * (1 - t) * pt * 0.6);
+      }
+      const qw = clamp01((el - tB - w.dl * 700) / FLY);
+      let colr = w.color;
+      if (colMix > 0.02 && qs === 0) colr = `rgb(${w.rgb.map(v => Math.round(v + (255 - v) * colMix)).join(",")})`;
+      if (qs > 0) {
+        const e = qw > 0 ? 1 - Math.pow(1 - qw, 4) : 0;
+        const bx = px, by = py;
+        px += (w.sx - px) * e; py += (w.sy - py) * e; rot *= (1 - e);
+        ctx.font = (L.size * 0.62 + (4.5 - L.size * 0.62) * e).toFixed(1) + "px 'Courier New', monospace";
+        colr = e >= 1 ? STAR_CSS : `rgb(${w.rgb.map((v, ci) => { const c0 = v + (255 - v) * 0.85; return Math.round(c0 + (STAR_RGB[ci] - c0) * e); }).join(",")})`;
+        if (qw > 0 && qw < 0.75 && !w.gone) {
+          const e2 = 1 - Math.pow(1 - Math.max(0, qw - 0.07), 4);
+          ctx.globalAlpha = 0.28 * L.alpha; ctx.fillStyle = colr;
+          ctx.fillText(w.ts || w.t, bx + (w.sx - bx) * e2, by + (w.sy - by) * e2);
+        }
+      }
+
+      // hover: words only light up, they never move away
+      const md = Math.hypot(px - msx, py - msy) * sk;
+      const boost = md < MOUSE_R ? 1 - md / MOUSE_R : 0;
+
+      const alpha = (k >= 1 ? (L.alpha + (0.95 - L.alpha) * qs) * (0.76 - 0.06 * qs + (0.24 + 0.06 * qs) * Math.sin(now / 900 + (qs > 0 ? w.sph : w.ph) * 3)) : ease * L.alpha) * (1 + pcE * 0.6) * galA * (w.gone ? 1 - qw : 1);
+      ctx.globalAlpha = Math.min(1, alpha + boost);
+      ctx.fillStyle = colr;
+      const fy = py - (1 - ease) * 16;
+      if (!rot && boost <= 0.05) { ctx.fillText(qs > 0 && w.ts ? w.ts : w.t, px, fy); continue; }
+      ctx.save();
+      ctx.translate(px, fy);
+      if (rot) ctx.rotate(rot);
+      if (boost > 0.05) { ctx.shadowColor = colr; ctx.shadowBlur = 12 * boost; }
+      ctx.fillText(qs > 0 && w.ts ? w.ts : w.t, 0, 0);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+  ctx.globalAlpha = 1;
+
+  // light: crisp white core with sparkle rays, then the blast
+  const rays = (len, wd, al, n, col) => {
+    col = col || "255,255,255";
+    ctx.save(); ctx.translate(cxm, cym); ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < n; i++) {
+      const L2 = len * (i % 2 ? 0.55 : 1);
+      ctx.save(); ctx.rotate(now / 5000 + i * Math.PI * 2 / n);
+      const gr = ctx.createLinearGradient(0, 0, L2, 0);
+      gr.addColorStop(0, `rgba(${col},${al})`); gr.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(0, -wd); ctx.lineTo(L2, 0); ctx.lineTo(0, wd); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  };
+  {
+    const hp = clamp01((el - blastEl) / (HOLD2 + CONV));
+    if (hp > 0 && el < tB) {
+      const g1 = hp * hp, pulse = 1 + 0.1 * Math.sin(now / (170 - 110 * g1));
+      glow(cxm, cym, R * (0.12 + 1.0 * g1), "255,255,255", 0.10 + 0.30 * g1);
+      glow(cxm, cym, R * (0.06 + 0.45 * g1), "255,255,255", 0.16 + 0.5 * g1);
+      rays(Math.min(W, H) * (0.04 + 0.5 * g1), 0.8 + 2.2 * g1, 0.22 + 0.45 * g1, 8);
+      ctx.save();
+      ctx.shadowColor = "#fff"; ctx.shadowBlur = 18 + 64 * g1;
+      ctx.fillStyle = "#fff"; ctx.globalAlpha = 0.55 + 0.45 * g1;
+      ctx.beginPath(); ctx.arc(cxm, cym, (2 + 15 * g1) * pulse, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+  if (el > tB) {
+    const fl = clamp01(1 - (el - tB) / 900);
+    if (fl > 0) {
+      glow(cxm, cym, Math.max(W, H) * (0.15 + (1 - fl) * 0.6), "255,255,255", 0.9 * fl * fl);
+      rays(Math.max(W, H) * (0.2 + 0.8 * (1 - fl)), 3 + 6 * fl, 0.7 * fl, 12);
+    }
+    if (qs < 1) {
+      ctx.lineWidth = 3;
+      [[0.62, 3, 0.55], [0.46, 2, 0.4], [0.3, 1, 0.3]].forEach(([k, lw, a]) => {
+        ctx.strokeStyle = `rgba(255,255,255,${a * (1 - qs)})`; ctx.lineWidth = lw;
+        ctx.beginPath(); ctx.arc(cxm, cym, qs * Math.hypot(W, H) * k, 0, Math.PI * 2); ctx.stroke();
+      });
+    }
+    for (const st of (starInfo.list || [])) {
+      const a = qs * qs * (0.04 + 0.04 * Math.sin(now / 800 + st.ph));
+      if (a > 0.002) glow(st.cx, st.cy, st.R * 1.25, STAR_RGB.join(","), a);
+    }
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (const s of extraStars) {
+      const f = clamp01((el - tB - 500 - s.dl * 2500) / 1500);
+      if (f <= 0) continue;
+      ctx.font = s.size + "px 'Courier New', monospace";
+      ctx.globalAlpha = f * (0.25 + 0.55 * (0.5 + 0.5 * Math.sin(now / 700 + s.ph)));
+      ctx.fillStyle = s.col;
+      ctx.fillText(s.t, s.x, s.y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  if (ground && (view.z > 1 || gTop - camY < H)) {
+    {
+      const y0 = -view.y / view.z - 12, y1 = (H - view.y) / view.z + 12;
+      ctx.font = "7px 'Courier New', monospace";
+      ctx.globalAlpha = 0.9;
+      for (const w of seaWords) {
+        const sy2 = w.y - camY + Math.sin(now / 800 + w.ph) * 3.5 + Math.sin(now / 2600 + w.x * 0.004) * 2;
+        if (sy2 < y0 || sy2 > y1) continue;
+        ctx.fillStyle = w.color;
+        ctx.fillText(w.t, w.x + Math.sin(now / 1500 + w.ph) * 1.5, sy2);
+      }
+      ctx.globalAlpha = 1;
+    }
+    for (const g of girlGlow) glow(g.x, g.y - camY, g.r, g.rgb, 0.15);
+    ctx.drawImage(ground, 0, gTop - camY, W, ground.height / (dpr * GZ));
+    // hover: grass and girls light up in place
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (const w of groundWords) {
+      const dx = w.x - M.x, dy = w.y - camY - M.y;
+      if (Math.abs(dx) > MOUSE_R || Math.abs(dy) > MOUSE_R) continue;
+      const boost = 1 - Math.hypot(dx, dy) / MOUSE_R;
+      if (boost <= 0) continue;
+      ctx.font = w.size + "px 'Courier New', monospace";
+      ctx.globalAlpha = boost * 0.8;
+      ctx.fillStyle = w.color;
+      ctx.fillText(w.t, w.x, w.y - camY);
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+
+  // cinematic bars + typed title (screen space, so they are part of recorded videos)
+  if (TITLE) {
+    const nCh = Math.floor(Math.max(0, el - 500) / 75), shown = TITLE.slice(0, nCh);
+    let ta = 1; if (blastEl !== Infinity) ta = 1 - clamp01((el - blastEl) / 900);
+    if (ta > 0.01 && shown) {
+      const fs = Math.max(14, Math.min(W * 0.03, 30));
+      ctx.save(); ctx.globalAlpha = ta; ctx.fillStyle = "#e8eeff"; ctx.shadowColor = "rgba(160,190,255,.8)"; ctx.shadowBlur = 14;
+      ctx.font = fs + "px 'Courier New', monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      try { ctx.letterSpacing = "5px"; } catch (e) {}
+      const cur = nCh < TITLE.length && Math.floor(now / 400) % 2 === 0 ? "|" : (nCh >= TITLE.length ? "" : " ");
+      ctx.fillText(shown + cur, W / 2, Math.max(fs, H * 0.075));
+      ctx.restore();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- scrolling ---------- */
+let target = 0, touchY = null;
+function scrollCam(px) {
+  return;
+  if (autoCam) { autoCam = false; cam = target = ease3(cam); }
+  target = clamp01(target + px / (H * 1.1));
+}
+function clampView() {
+  view.z = Math.max(1, Math.min(16, view.z));
+  view.x = Math.min(0, Math.max(W - W * view.z, view.x));
+  view.y = Math.min(0, Math.max(H - H * view.z, view.y));
+}
+function zoomAt(px, py, f) {
+  const nz = Math.max(1, Math.min(16, view.z * f)), k = nz / view.z;
+  view.x = px - (px - view.x) * k; view.y = py - (py - view.y) * k; view.z = nz;
+  clampView();
+}
+window.addEventListener("wheel", e => {
+  e.preventDefault();
+  const dy = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+  if (e.ctrlKey) zoomAt(e.clientX, e.clientY, Math.exp(-dy * 0.01));
+  else if (view.z > 1) { view.y -= dy; view.x -= e.deltaX; clampView(); }
+  else scrollCam(dy);
+}, { passive: false });
+const zoomBtn = f => zoomAt(W / 2, H / 2, f);
+let drag = null;
+window.addEventListener("mousedown", e => { drag = { x: e.clientX, y: e.clientY }; });
+window.addEventListener("mouseup", () => { drag = null; });
+window.addEventListener("keydown", e => {
+  if (e.key === "ArrowDown" || e.key === "PageDown") scrollCam(H * 0.18);
+  if (e.key === "+" || e.key === "=") zoomBtn(1.3);
+  if (e.key === "-") zoomBtn(1 / 1.3);
+  if (e.key === "ArrowUp" || e.key === "PageUp") scrollCam(-H * 0.18);
+});
+let pinch = 0;
+const tdist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+window.addEventListener("touchstart", e => {
+  touchY = e.touches[0].clientY;
+  if (e.touches.length === 2) pinch = tdist(e.touches);
+}, { passive: true });
+window.addEventListener("mousemove", e => {
+  mouse.x = e.clientX; mouse.y = e.clientY;
+  if (drag) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag = { x: e.clientX, y: e.clientY };
+    if (view.z > 1) { view.x += dx; view.y += dy; clampView(); } else scrollCam(-dy);
+  }
+});
+window.addEventListener("mouseleave", () => { mouse.x = mouse.y = -9999; });
+window.addEventListener("touchmove", e => {
+  if (e.target.closest && e.target.closest("#intro, #done, #cpop")) return;
+  e.preventDefault();
+  if (e.touches.length === 2) {
+    const d = tdist(e.touches);
+    if (pinch) zoomAt((e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2, d / pinch);
+    pinch = d; return;
+  }
+  const t = e.touches[0];
+  if (touchY !== null) {
+    const dy = t.clientY - touchY;
+    if (view.z > 1) { view.y += dy; clampView(); } else scrollCam(-dy * 1.3);
+  }
+  touchY = t.clientY; mouse.x = t.clientX; mouse.y = t.clientY;
+}, { passive: false });
+window.addEventListener("touchend", () => { mouse.x = mouse.y = -9999; pinch = 0; });
+let down = { x: 0, y: 0 };
+window.addEventListener("mousedown", e => { down = { x: e.clientX, y: e.clientY }; });
+function blast() {
+  const now = performance.now(), el = now - startTime;
+  if (blastEl === Infinity) { blastEl = el; const h = document.getElementById("hint"); if (h) h.style.opacity = 0; }
+}
+window.addEventListener("click", e => {
+  if (e.target.closest && e.target.closest("button, a, #tb, #tg, #done, input")) return;
+  if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return;
+  blast();
+});
+function replay() { blastEl = Infinity; startTime = performance.now(); const h = document.getElementById("hint"); if (h) h.style.opacity = 0.55; }
+window.addEventListener("keydown", e => { if ((e.key === "r" || e.key === "R") && intro.style.display === "none") replay(); if (e.key === "0" && intro.style.display === "none") { view.z = 1; view.x = view.y = 0; } });
+document.getElementById("rb").addEventListener("click", e => { e.stopPropagation(); replay(); });
+document.getElementById("rb").addEventListener("mousedown", e => e.stopPropagation());
+
+
+const intro = document.getElementById("intro");
+["mousedown", "wheel", "click", "dblclick"].forEach(ev => intro.addEventListener(ev, e => e.stopPropagation()));
+function startShow() {
+  MOON_TEXT = document.getElementById("tMoon").value;
+  SUN_TEXT = document.getElementById("tSun").value;
+  TITLE = document.getElementById("tTitle").value.trim();
+  build();
+  intro.style.display = "none";
+}
+document.getElementById("go").addEventListener("click", startShow);
+intro.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) startShow(); });
+const eb = document.getElementById("eb");
+eb.addEventListener("click", e => { e.stopPropagation(); intro.style.display = "flex"; });
+eb.addEventListener("mousedown", e => e.stopPropagation());
+
+let rt;
+window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (window.innerWidth === W && Math.abs(window.innerHeight - H) < 130 && W < 700) { H = window.innerHeight; canvas.style.height = H + "px"; return; } build(); }, 200); });
+build();
+requestAnimationFrame(frame);
+const bgm = document.getElementById("bgm"), mb = document.getElementById("sg");
+let userPaused = false, tried = false;
+const setUI = () => mb.classList.toggle("on", !bgm.paused);
+mb.addEventListener("click", e => {
+  e.stopPropagation();
+  if (bgm.paused) { userPaused = false; bgm.play().catch(() => { mb.title = "choose a song file"; sf.click(); }); }
+  else { userPaused = true; bgm.pause(); }
+  setUI();
+});
+mb.addEventListener("mousedown", e => e.stopPropagation());
+mb.addEventListener("dblclick", e => e.stopPropagation());
+bgm.addEventListener("play", setUI); bgm.addEventListener("pause", setUI);
+const firstTry = () => {
+  if (tried) return; tried = true;
+  if (!userPaused) bgm.play().catch(() => {});
+};
+["pointerdown", "keydown", "wheel", "touchstart"].forEach(ev => window.addEventListener(ev, firstTry, { once: true, passive: true }));
+/* ---------- toolbar, present mode, own song, video recording ---------- */
+const tg = document.getElementById("tg"), tbar = document.getElementById("tb");
+[tg, tbar].forEach(el => ["mousedown", "dblclick", "wheel"].forEach(ev => el.addEventListener(ev, e => e.stopPropagation())));
+tg.addEventListener("click", e => { e.stopPropagation(); document.body.classList.toggle("tbopen"); });
+
+let idleT;
+const wake = () => { document.body.classList.remove("idle"); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add("idle"), 3000); };
+["mousemove", "pointerdown", "keydown", "touchstart"].forEach(ev => window.addEventListener(ev, wake, { passive: true }));
+wake();
+
+const toastEl = document.getElementById("toast");
+function toast(msg) { toastEl.textContent = msg; toastEl.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => toastEl.style.opacity = 0, 2200); }
+function togglePresent() {
+  document.body.classList.toggle("present");
+  toast(document.body.classList.contains("present") ? "Tools hidden \u2014 press H (or double-tap) to show them" : "Tools visible");
+}
+document.getElementById("hb").addEventListener("click", e => { e.stopPropagation(); togglePresent(); });
+window.addEventListener("keydown", e => { if ((e.key === "h" || e.key === "H") && intro.style.display === "none") togglePresent(); });
+window.addEventListener("dblclick", () => { if (document.body.classList.contains("present")) togglePresent(); });
+if (window.matchMedia && matchMedia("(hover: none)").matches) {
+  document.getElementById("hint").textContent = "tap";
+  const tip = document.querySelector("#intro .tip"); if (tip) tip.innerHTML = "tap the sky to make it explode";
+}
+
+const sf = document.getElementById("sf");
+sf.addEventListener("click", e => e.stopPropagation());
+sf.addEventListener("change", () => {
+  const f = sf.files[0]; if (!f) return;
+  if (bgm._url) URL.revokeObjectURL(bgm._url);
+  bgm._url = URL.createObjectURL(f); bgm.src = bgm._url; bgm.load();
+  userPaused = false; bgm.play().catch(() => {});
+  mb.querySelector("span").textContent = f.name.replace(/\.[^.]+$/, "").slice(0, 14);
+  mb.title = f.name; bgm._file = f; toast("Song loaded: " + f.name);
+});
+
+const vb = document.getElementById("vb"), recBadge = document.getElementById("rec");
+let rec = null, chunks = [], recTimer = null, lastVideoUrl = null;
+document.getElementById("dx").addEventListener("click", e => { e.stopPropagation(); document.getElementById("done").style.display = "none"; document.getElementById("pv").pause(); });
+function stopRec() { if (rec && rec.state !== "inactive") rec.stop(); }
+vb.addEventListener("click", e => {
+  e.stopPropagation();
+  if (rec && rec.state === "recording") { stopRec(); return; }
+  if (intro.style.display !== "none") return;
+  if (!window.MediaRecorder || !canvas.captureStream) { toast("Recording is not supported in this browser"); return; }
+  const tracks = [...canvas.captureStream(60).getVideoTracks()];
+  let audioOk = false;
+  try {
+    const as = (bgm.captureStream || bgm.mozCaptureStream).call(bgm);
+    as.getAudioTracks().forEach(t => { tracks.push(t); audioOk = true; });
+  } catch (err) {}
+  const mt = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(m => MediaRecorder.isTypeSupported(m)) || "";
+  rec = new MediaRecorder(new MediaStream(tracks), mt ? { mimeType: mt, videoBitsPerSecond: 8000000 } : {});
+  chunks = [];
+  rec.ondataavailable = ev => { if (ev.data && ev.data.size) chunks.push(ev.data); };
+  rec.onstop = () => {
+    clearInterval(recTimer); recBadge.style.display = "none"; vb.classList.remove("rec"); vb.innerHTML = "&#9679; record";
+    if (lastVideoUrl) URL.revokeObjectURL(lastVideoUrl);
+    const isMp4 = /mp4/.test(rec.mimeType || mt), fname = isMp4 ? "moon-sun.mp4" : "moon-sun.webm";
+    lastVideoUrl = URL.createObjectURL(new Blob(chunks, { type: isMp4 ? "video/mp4" : "video/webm" }));
+    const a = document.createElement("a"); a.href = lastVideoUrl; a.download = fname;
+    document.body.appendChild(a); a.click(); a.remove();
+    const dl = document.getElementById("dl"); dl.href = lastVideoUrl; dl.download = fname;
+    document.getElementById("dt").textContent = "Video ready (" + fname + ")";
+    document.getElementById("dg").style.display = isMp4 ? "none" : "block";
+    document.getElementById("nt").href = lastVideoUrl; document.getElementById("pv").src = lastVideoUrl;
+    document.getElementById("done").style.display = "flex";
+  };
+  replay(); bgm.currentTime = 0; userPaused = false; bgm.play().catch(() => {});
+  rec.start(500);
+  const t0 = performance.now();
+  recBadge.style.display = "block"; vb.classList.add("rec"); vb.innerHTML = "&#9632; stop";
+  toast(audioOk ? "Recording\u2026 click the sky when you want the blast \u2014 it stops by itself after" : "Recording (no audio track available) \u2014 click the sky for the blast");
+  recTimer = setInterval(() => {
+    const s = Math.floor((performance.now() - t0) / 1000), el = performance.now() - startTime;
+    recBadge.lastChild.textContent = "REC " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+    if (blastEl !== Infinity && el > blastEl + HOLD2 + CONV + FLY + 3500) stopRec();
+  }, 200);
+});
+
+/* ---------- palettes ---------- */
+/* custom colors: any hue for the moon and for the sun */
+const cMoonEl = document.getElementById("cMoon"), cSunEl = document.getElementById("cSun");
+const hex2 = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mixc = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+function makeCustom() {
+  const m = hex2(cMoonEl.value), s = hex2(cSunEl.value), W_ = [255, 255, 255], K_ = [0, 0, 0];
+  return { name: "Custom",
+    moon: [mixc(m, K_, 0.2), m, mixc(m, W_, 0.88)],
+    sun: [mixc(s, W_, 0.72), mixc(s, W_, 0.3), s, mixc(s, K_, 0.28), mixc(s, K_, 0.52)],
+    star: mixc(m, W_, 0.8), gm: m.join(","), gs1: s.join(","), gs2: mixc(s, W_, 0.4).join(",") };
+}
+PALETTES.custom = makeCustom();
+const palsEl = document.getElementById("pals"), cbEl = document.getElementById("cb");
+const rgbs = a => `rgb(${a.join(",")})`;
+function palVars(p) {
+  return `--m1:${rgbs(p.moon[0])};--m2:${rgbs(p.moon[1])};--s1:${rgbs(p.sun[0])};--s2:${rgbs(p.sun[2])};--s3:${rgbs(p.sun[4])};--st:${rgbs(p.star)};--glow:rgba(${p.gs1},.75)`;
+}
+function paintPals() {
+  palsEl.querySelectorAll(".pal").forEach(b => b.classList.toggle("sel", b.dataset.k === curPal));
+  const p = PALETTES[curPal];
+  cbEl.setAttribute("style", palVars(p));
+  cbEl.textContent = "colors \u00b7 " + p.name; document.getElementById("iMoon").value = cMoonEl.value; document.getElementById("iSun").value = cSunEl.value;
+  document.querySelectorAll("#cpop .seg button").forEach(x => x.classList.toggle("on", (x.dataset.m === "custom") === (curPal === "custom")));
+  document.getElementById("crow").classList.toggle("show", curPal === "custom");
+}
+Object.keys(PALETTES).filter(k => k !== "custom").forEach(k => {
+  const p = PALETTES[k], b = document.createElement("button"); b.className = "pal"; b.dataset.k = k;
+  b.setAttribute("style", palVars(p));
+  b.innerHTML = '<span class="ring"></span>' + p.name;
+  b.addEventListener("click", e => { e.stopPropagation(); applyPalette(k); build(); paintPals(); });
+  palsEl.appendChild(b);
+});
+paintPals();
+let custT = 0;
+function useCustom() {
+  PALETTES.custom = makeCustom();
+  const b = palsEl.querySelector('[data-k="custom"]'); if (b) b.setAttribute("style", palVars(PALETTES.custom));
+  applyPalette("custom"); paintPals();
+  clearTimeout(custT); custT = setTimeout(build, 120);
+}
+[cMoonEl, cSunEl].forEach(el => { el.addEventListener("input", useCustom); ["click", "mousedown"].forEach(ev => el.addEventListener(ev, e => e.stopPropagation())); });
+const cpop = document.getElementById("cpop");
+function openColors(e) {
+  e.stopPropagation();
+  if (rec && rec.state === "recording") { toast("Stop the recording first"); return; }
+  cpop.classList.add("open");
+}
+document.getElementById("cb").addEventListener("click", openColors);
+const iMoon = document.getElementById("iMoon"), iSun = document.getElementById("iSun");
+[iMoon, iSun].forEach(el => { el.addEventListener("input", () => { cMoonEl.value = iMoon.value; cSunEl.value = iSun.value; useCustom(); }); ["click", "mousedown"].forEach(ev => el.addEventListener(ev, e => e.stopPropagation())); });
+document.getElementById("cx").addEventListener("click", e => { e.stopPropagation(); cpop.classList.remove("open"); });
+["mousedown", "click", "dblclick", "wheel", "keydown"].forEach(ev => cpop.addEventListener(ev, e => e.stopPropagation()));
+cpop.addEventListener("click", e => { if (e.target === cpop) cpop.classList.remove("open"); });
+document.querySelectorAll("#cpop .seg button").forEach(x => x.addEventListener("click", () => {
+  if (x.dataset.m === "custom") useCustom(); else { applyPalette("classic"); build(); paintPals(); }
+}));
+
+async function exportFile() {
+  const intro_on = intro.style.display !== "none";
+  const preset = { s: intro_on ? document.getElementById("tSun").value : SUN_TEXT, m: intro_on ? document.getElementById("tMoon").value : MOON_TEXT, p: curPal, cm: cMoonEl.value, cs: cSunEl.value, t: intro_on ? document.getElementById("tTitle").value.trim() : TITLE };
+  let songData = null;
+  if (bgm._file) songData = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(bgm._file); });
+  const c = document.documentElement.cloneNode(true);
+  c.querySelector("body").className = "";
+  ["intro", "hint", "done", "rec", "share", "toast", "sg"].forEach(id => { const el = c.querySelector("#" + id); if (el) el.removeAttribute("style"); });
+  c.querySelector("#pals").innerHTML = ""; c.querySelector("#cpop").className = "";
+  const pv = c.querySelector("#pv"); pv.removeAttribute("src");
+  ["dl", "nt"].forEach(id => c.querySelector("#" + id).setAttribute("href", "#"));
+  c.querySelector("#sg span").textContent = bgm._file ? bgm._file.name.replace(/\.[^.]+$/, "").slice(0, 14) : "song";
+  c.querySelector("#bgm").setAttribute("src", songData || "blue.mp3");
+  const ps = document.createElement("script");
+  ps.textContent = "window.PRESET=" + JSON.stringify(preset).replace(/</g, "\\u003c") + ";";
+  c.querySelector("script").parentNode.insertBefore(ps, c.querySelector("script"));
+  const html = "<!DOCTYPE html>\n" + c.outerHTML;
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([html], { type: "text/html" })); a.download = "moon-sun-share.html";
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  toast("Saved moon-sun-share.html \u2014 send this file to anyone");
+}
+document.getElementById("xb").addEventListener("click", e => { e.stopPropagation(); exportFile(); });
+if (window.PRESET) {
+  document.getElementById("tSun").value = PRESET.s || ""; document.getElementById("tMoon").value = PRESET.m || ""; document.getElementById("tTitle").value = PRESET.t || "";
+  if (PRESET.cm) { cMoonEl.value = PRESET.cm; cSunEl.value = PRESET.cs; PALETTES.custom = makeCustom(); const b = palsEl.querySelector('[data-k="custom"]'); if (b) b.setAttribute("style", palVars(PALETTES.custom)); }
+  applyPalette(PRESET.p); paintPals(); startShow();
+}
+</script>
+</body>
+</html>
