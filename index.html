@@ -140,6 +140,7 @@
   <button id="vb" title="record the whole animation as a video (MP4 when the browser supports it)">&#9679; record</button>
   <button id="cb" title="change color palette">&#9680; colors</button>
   <button id="xb" title="download one ready-to-send HTML file with your texts, colors and song inside">&#10515; export file</button>
+  <button id="ib" title="download a high-quality PNG image of the current moon, sun and poem">&#11015; export image</button>
   <button id="hb" title="hide all tools (H)">&#9974; present</button>
 </div>
 <input type="file" id="sf" accept="audio/*" hidden>
@@ -211,6 +212,7 @@ let ground = null, groundWords = [], gTop = 0;
 let cam = 0, autoCam = false, lastNow = 0;
 let startTime = 0, topDone = 0, W = 0, H = 0, WH = 0, dpr = 1, camEnd = 0;
 let geo = {}, girlGlow = [], GZ = 1, seaWords = [], foamWords = [], extraStars = [], starInfo = {}, blastEl = Infinity;
+let exporting = false; // true while rendering one high-res frame for PNG export
 const view = { z: 1, x: 0, y: 0 };
 const mouse = { x: -9999, y: -9999 };
 
@@ -904,7 +906,7 @@ function frame(now) {
       ctx.restore();
     }
   }
-  requestAnimationFrame(frame);
+  if (!exporting) requestAnimationFrame(frame);
 }
 
 /* ---------- scrolling ---------- */
@@ -1184,6 +1186,39 @@ async function exportFile() {
   toast("Saved moon-sun-share.html \u2014 send this file to anyone");
 }
 document.getElementById("xb").addEventListener("click", e => { e.stopPropagation(); exportFile(); });
+
+/* ---------- high-quality PNG export of the current scene ----------
+   The scene is drawn in CSS pixels with a dpr transform, so one frame can be
+   re-rendered at a much larger scale for a crisp print-quality image, then
+   the canvas is restored exactly as it was (animation state untouched). */
+function exportImage() {
+  if (intro.style.display !== "none" || exporting) return;
+  if (rec && rec.state === "recording") { toast("Stop the recording first"); return; }
+  // longest side ~3840px, never below the on-screen resolution, capped for memory
+  const scale = Math.min(Math.max(3840 / Math.max(W, H), dpr), 6144 / Math.max(W, H));
+  const tw = Math.round(W * scale), th = Math.round(H * scale);
+  const saved = { cam, target, lastNow };
+  exporting = true;
+  canvas.width = tw; canvas.height = th;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  frame(performance.now());
+  // copy synchronously so the live canvas can be restored before encoding
+  const off = document.createElement("canvas"); off.width = tw; off.height = th;
+  off.getContext("2d").drawImage(canvas, 0, 0);
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cam = saved.cam; target = saved.target; lastNow = saved.lastNow;
+  exporting = false;
+  off.toBlob(blob => {
+    if (!blob) { toast("Image export failed in this browser"); return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "moon-sun.png";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    toast("Saved moon-sun.png (" + tw + "\u00d7" + th + ")");
+  }, "image/png");
+}
+document.getElementById("ib").addEventListener("click", e => { e.stopPropagation(); exportImage(); });
+document.getElementById("ib").addEventListener("mousedown", e => e.stopPropagation());
 if (window.PRESET) {
   document.getElementById("tSun").value = PRESET.s || ""; document.getElementById("tMoon").value = PRESET.m || ""; document.getElementById("tTitle").value = PRESET.t || "";
   if (PRESET.cm) { cMoonEl.value = PRESET.cm; cSunEl.value = PRESET.cs; PALETTES.custom = makeCustom(); const b = palsEl.querySelector('[data-k="custom"]'); if (b) b.setAttribute("style", palVars(PALETTES.custom)); }

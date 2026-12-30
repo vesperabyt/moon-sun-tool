@@ -4,7 +4,7 @@
 
 > Turn two short texts into an animated sun-and-moon sky scene.
 
-Moon & Sun is a tiny animated poetry tool. You write a 'sun text' and a 'moon text' (plus an optional title), pick a colour palette, and the page types your words into a living sky where the sun and moon take turns. Clicking the sky makes it explode into particles. The whole scene can be presented fullscreen, recorded as a video, or exported as a single ready-to-send HTML file with your texts, colours and song baked in.
+Moon & Sun is a tiny animated poetry tool. You write a 'sun text' and a 'moon text' (plus an optional title), pick a colour palette, and the page types your words into a living sky where the sun and moon take turns. Clicking the sky makes it explode into particles. The whole scene can be presented fullscreen, recorded as a video, exported as a high-quality PNG image, or exported as a single ready-to-send HTML file with your texts, colours and song baked in.
 
 ## Features
 
@@ -13,6 +13,7 @@ Moon & Sun is a tiny animated poetry tool. You write a 'sun text' and a 'moon te
 - Click the sky to trigger a particle explosion; replay and edit texts at any time
 - Add your own song to accompany the animation
 - Record the animation as a video (MP4 where the browser supports it) and download it
+- Export a high-quality PNG image (up to 3840px on the longest side) of the current moon, sun and poem, exactly as displayed
 - Export one self-contained HTML file containing your texts, colours and song; fullscreen present mode
 
 ## How to use
@@ -21,7 +22,7 @@ Moon & Sun is a tiny animated poetry tool. You write a 'sun text' and a 'moon te
 2. Write the sun's words and the moon's words, and optionally a title.
 3. Choose colours, then press Begin (or Ctrl+Enter).
 4. Click the sky to make it explode; use the toolbar to replay, edit texts, add a song or change colours.
-5. Record a video or export a standalone HTML file to share.
+5. Record a video, export a high-quality PNG image of the scene, or export a standalone HTML file to share.
 
 ## Run locally
 
